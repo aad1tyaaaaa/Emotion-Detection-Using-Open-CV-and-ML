@@ -1,6 +1,7 @@
 import cv2
 import numpy as np
 from tensorflow.keras.models import load_model
+from collections import deque
 
 # Load model
 model = load_model('emotion_model.hdf5')
@@ -13,6 +14,8 @@ face_cascade = cv2.CascadeClassifier('haarcascade_frontalface_default.xml')
 
 # Start camera
 cap = cv2.VideoCapture(0)
+
+emotion_window = deque(maxlen=10)
 
 while True:
     ret, frame = cap.read()
@@ -33,7 +36,15 @@ while True:
             roi = np.reshape(roi, (1,48,48,1))
 
             prediction = model.predict(roi)[0]
-            label = emotion_labels[prediction.argmax()]
+            confidence = np.max(prediction)
+            
+            if confidence < 0.60:
+                label = "Neutral"
+            else:
+                maxindex = int(np.argmax(prediction))
+                emotion = emotion_labels[maxindex]
+                emotion_window.append(emotion)
+                label = max(set(emotion_window), key=emotion_window.count)
 
             cv2.putText(frame, label, (x,y-10),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255,0,0), 2)
